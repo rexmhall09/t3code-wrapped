@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+*.jsonl
+# never commit anyone's T3 Code data
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db

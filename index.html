@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- CSP is injected at build time (see vite.config.ts) so the dev server's HMR keeps working. -->
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0a12" />
+    <title>T3 Code Wrapped</title>
+    <meta name="description" content="Your year in T3 Code, Wrapped. Top projects, favorite models, late-night sessions and more. Runs entirely in your browser; your data never leaves your device." />
+    <meta property="og:title" content="T3 Code Wrapped" />
+    <meta property="og:description" content="Your year in T3 Code, Wrapped. 100% private: it runs in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rexmhall09.github.io/t3code-wrapped/" />
+    <meta property="og:image" content="https://rexmhall09.github.io/t3code-wrapped/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="bg" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
+
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="T3 Code Wrapped home">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <span>T3 Code <strong>Wrapped</strong></span>
+      </a>
+      <span class="badge">Unofficial · Open source</span>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="hero">
+        <p class="eyebrow">Your year with your agents</p>
+        <h1>T3 Code<br /><span class="grad">Wrapped</span></h1>
+        <p class="lede">
+          Top projects, favorite models, your 2&nbsp;AM prompting habit, and the number of times you said “please” to a robot.
+          See your year in T3 Code as a story you can share.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" href="#signin" id="cta-signin">Sign in with T3 Code</a>
+          <button class="btn btn-ghost btn-lg" type="button" id="cta-demo">Watch the demo</button>
+        </div>
+        <ul class="trust" aria-label="Privacy guarantees">
+          <li><span aria-hidden="true">🔒</span> Runs 100% in your browser</li>
+          <li><span aria-hidden="true">📵</span> Zero uploads, zero tracking</li>
+          <li><span aria-hidden="true">👀</span> Read-only access</li>
+        </ul>
+      </section>
+
+      <section class="panel" id="signin" aria-labelledby="signin-title">
+        <h2 id="signin-title">Sign in with your T3 Code data</h2>
+        <p class="panel-sub">
+          T3 Code keeps your history on your own computer, so there's no password to type. You sign in by opening that data
+          here, and it's analyzed locally. Nothing is uploaded anywhere.
+        </p>
+
+        <ol class="steps">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <h3>Find your data file</h3>
+              <p>It lives in your T3 Code data folder:</p>
+              <div class="os-tabs" role="tablist" aria-label="Operating system">
+                <button type="button" role="tab" class="os-tab" data-os="mac" aria-selected="true">macOS / Linux</button>
+                <button type="button" role="tab" class="os-tab" data-os="win" aria-selected="false">Windows</button>
+              </div>
+              <div class="path-row">
+                <code id="data-path">~/.t3/userdata/statev2.sqlite</code>
+                <button class="btn btn-small" type="button" id="copy-path">Copy</button>
+              </div>
+              <p class="hint" id="path-hint">
+                In the file picker press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd> and paste the path. Older versions name the file
+                <code>state.sqlite</code>.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <h3>For the freshest stats, quit T3 Code first</h3>
+              <p>
+                That way everything is saved into one file. If you'd rather keep it open, select <em>both</em>
+                <code>statev2.sqlite</code> and <code>statev2.sqlite-wal</code>.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div class="grow">
+              <h3>Open it here</h3>
+              <label class="field">
+                <span>What should we call you? <small>(optional, only shown on your card)</small></span>
+                <input type="text" id="display-name" maxlength="40" autocomplete="nickname" placeholder="e.g. Ada" />
+              </label>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="drop-help">
+                <input type="file" id="file-input" multiple hidden />
+                <span class="drop-icon" aria-hidden="true">⤓</span>
+                <strong>Drop your data file here</strong>
+                <span id="drop-help">or click to choose. Large files (1–2&nbsp;GB) are fine.</span>
+              </div>
+              <p class="error" id="signin-error" role="alert" hidden></p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="loading" id="loading" hidden aria-live="polite">
+        <div class="loader" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h2 id="loading-label">Unwrapping…</h2>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="loading-label">
+          <span id="progress-bar"></span>
+        </div>
+        <p class="hint" id="loading-quip">Counting every “please”…</p>
+      </section>
+
+      <section class="panel years" id="years" hidden aria-labelledby="years-title">
+        <h2 id="years-title">Which year should we wrap?</h2>
+        <div class="year-buttons" id="year-buttons"></div>
+      </section>
+
+      <section class="info" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Private by design</h2>
+        <div class="cards">
+          <article>
+            <h3>Your data never leaves your device</h3>
+            <p>
+              SQLite runs inside your browser as WebAssembly. The only things the page ever downloads are its own files, and a
+              strict Content-Security-Policy stops it from contacting any other server, even if it tried.
+            </p>
+          </article>
+          <article>
+            <h3>Read-only, page by page</h3>
+            <p>
+              A custom read-only file system reads only the parts of the database it needs, straight from disk. It can't write,
+              so your T3 Code data is never modified, and multi-gigabyte files don't have to fit in memory.
+            </p>
+          </article>
+          <article>
+            <h3>Nothing is stored</h3>
+            <p>
+              No accounts, cookies, analytics or local storage. Close the tab and it's gone. Your share image is drawn on your
+              device, and you decide where it goes.
+            </p>
+          </article>
+          <article>
+            <h3>Open source</h3>
+            <p>
+              Every line is on <a href="https://github.com/rexmhall09/t3code-wrapped" rel="noopener noreferrer">GitHub</a>, and the
+              site is built and deployed straight from it by GitHub Actions.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="info faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Questions</h2>
+        <details>
+          <summary>Why isn't there a normal “Log in” button with a password?</summary>
+          <p>
+            T3 Code stores your threads locally, not in someone else's cloud, so there's no server that knows your stats.
+            Opening your local data <em>is</em> the login, and nobody ever gets to hold your prompts.
+          </p>
+        </details>
+        <details>
+          <summary>What does it look at?</summary>
+          <p>
+            Your threads, prompts, runs, models, tool calls and file diffs, all to compute counts and rankings. Your prompts are
+            only scanned for things like your most-used words; only the very first one is shown, and only to you.
+          </p>
+        </details>
+        <details>
+          <summary>It says the file changed while reading</summary>
+          <p>T3 Code was writing to the database at the same time. Quit T3 Code (or copy the file somewhere else) and try again.</p>
+        </details>
+        <details>
+          <summary>I can't see the <code>.t3</code> folder</summary>
+          <p>
+            It's hidden. On macOS press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> in the file picker to show hidden folders, or
+            <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd> to paste the path. On Windows paste
+            <code>%USERPROFILE%\.t3\userdata</code> into the address bar.
+          </p>
+        </details>
+        <details>
+          <summary>Is this made by the T3 Code team?</summary>
+          <p>No. It's an independent fan project and isn't affiliated with or endorsed by the makers of T3 Code.</p>
+        </details>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        Made for the T3 Code community. Unofficial fan project.
+        <a href="https://github.com/rexmhall09/t3code-wrapped" rel="noopener noreferrer">Source on GitHub</a>
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
