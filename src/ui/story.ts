@@ -1,9 +1,21 @@
 import { animateCounts, type Slide, type SlideContext } from "./slides";
-import { h, reducedMotion } from "./dom";
+import { h, svg, reducedMotion } from "./dom";
+
+const icon = (paths: string[]) =>
+  svg(
+    "svg",
+    { viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round", "aria-hidden": "true" },
+    ...paths.map((d) => svg("path", { d })),
+  );
+const ICONS = {
+  pause: () => icon(["M5.5 3.5v9", "M10.5 3.5v9"]),
+  play: () => svg("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, svg("path", { d: "M5 3.2v9.6L12.6 8z", fill: "currentColor" })),
+  close: () => icon(["M4 4l8 8", "M12 4l-8 8"]),
+};
 
 /**
- * Instagram/Wrapped-style story player: tap right/left (or ←/→, space) to
- * navigate, press and hold to pause, auto-advance with progress segments.
+ * Story player: tap right/left (or ←/→, space) to navigate, press and hold to
+ * pause, auto-advance with progress segments.
  */
 export class Story {
   private index = -1;
@@ -17,39 +29,54 @@ export class Story {
   private stage: HTMLElement;
   private bars: HTMLElement[];
   private live: HTMLElement;
+  private counter: HTMLElement;
+  private pauseBtn: HTMLButtonElement;
 
   constructor(
     private slides: Slide[],
     private ctx: SlideContext,
+    label: string,
     private onClose: () => void,
   ) {
     this.bars = slides.map(() => h("span", { class: "seg" }, h("i")));
     this.stage = h("div", { class: "stage" });
     this.live = h("p", { class: "sr-only", attrs: { "aria-live": "polite" } });
-    const pauseBtn = h("button", { class: "icon-btn", attrs: { type: "button", "aria-label": "Pause", "data-no-advance": "" }, text: "❚❚" });
-    pauseBtn.addEventListener("click", () => {
-      this.setPaused(!this.paused);
-      pauseBtn.textContent = this.paused ? "▶" : "❚❚";
-      pauseBtn.setAttribute("aria-label", this.paused ? "Play" : "Pause");
-    });
+    this.counter = h("span");
+    this.pauseBtn = h("button", { class: "icon-btn", attrs: { type: "button", "aria-label": "Pause" } }, ICONS.pause());
+    this.pauseBtn.addEventListener("click", () => this.setPaused(!this.paused));
+    const prev = h("button", { class: "nav-zone prev", attrs: { type: "button", "aria-label": "Previous slide" } });
+    const next = h("button", { class: "nav-zone next", attrs: { type: "button", "aria-label": "Next slide" } });
+
     this.el = h(
       "section",
       { class: "story", attrs: { "aria-roledescription": "story", "aria-label": "Your T3 Code Wrapped", tabindex: "-1" } },
-      h("div", { class: "story-top" }, h("div", { class: "segments" }, ...this.bars)),
       h(
         "div",
-        { class: "story-controls" },
-        pauseBtn,
-        h("button", { class: "icon-btn", attrs: { type: "button", "aria-label": "Close", "data-no-advance": "" }, on: { click: () => this.close() }, text: "✕" }),
+        { class: "story-card" },
+        this.stage,
+        prev,
+        next,
+        h(
+          "div",
+          { class: "story-top" },
+          h("div", { class: "segments" }, ...this.bars),
+          h(
+            "div",
+            { class: "story-meta" },
+            h("span", { text: `T3 Code Wrapped · ${label}` }),
+            h(
+              "span",
+              { class: "controls" },
+              this.pauseBtn,
+              h("button", { class: "icon-btn", attrs: { type: "button", "aria-label": "Close" }, on: { click: () => this.close() } }, ICONS.close()),
+            ),
+          ),
+        ),
+        h("div", { class: "story-foot" }, this.counter, h("span", { text: ctx.name })),
       ),
-      this.stage,
-      h("button", { class: "nav-zone prev", attrs: { type: "button", "aria-label": "Previous slide" } }),
-      h("button", { class: "nav-zone next", attrs: { type: "button", "aria-label": "Next slide" } }),
       this.live,
     );
 
-    const prev = this.el.querySelector<HTMLElement>(".nav-zone.prev")!;
-    const next = this.el.querySelector<HTMLElement>(".nav-zone.next")!;
     for (const [zone, go] of [
       [prev, () => this.go(this.index - 1)],
       [next, () => this.go(this.index + 1)],
@@ -119,6 +146,8 @@ export class Story {
     if (instant || reducedMotion()) content.classList.add("instant");
     this.stage.replaceChildren(content);
     animateCounts(content);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    this.counter.textContent = `${pad(i + 1)} / ${pad(this.slides.length)}`;
     this.live.textContent = `Slide ${i + 1} of ${this.slides.length}`;
     const last = i === this.slides.length - 1;
     this.el.classList.toggle("at-end", last);
@@ -128,11 +157,14 @@ export class Story {
   private setPaused(p: boolean) {
     this.paused = p;
     this.el.classList.toggle("paused", p);
+    this.pauseBtn.replaceChildren(p ? ICONS.play() : ICONS.pause());
+    this.pauseBtn.setAttribute("aria-label", p ? "Play" : "Pause");
   }
 
   private onKey(e: KeyboardEvent) {
-    if ((e.target as HTMLElement)?.closest?.("input, select, textarea")) return;
-    if (e.key === "ArrowRight" || (e.key === " " && !(e.target as HTMLElement)?.closest?.("button"))) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest?.("input, select, textarea")) return;
+    if (e.key === "ArrowRight" || (e.key === " " && !target?.closest?.("button"))) {
       e.preventDefault();
       this.go(this.index + 1);
     } else if (e.key === "ArrowLeft") {

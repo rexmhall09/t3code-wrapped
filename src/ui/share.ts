@@ -1,133 +1,118 @@
 import type { Wrapped } from "../data/stats";
-import { compact, fmt, hours, prettyModel } from "./format";
-import { personaEmoji } from "./slides";
+import { maskName, summaryStats } from "./slides";
 
-const DISPLAY = '"Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif';
+const DISPLAY = '"Inter Tight Variable", "Inter Variable", system-ui, sans-serif';
 const BODY = '"Inter Variable", system-ui, sans-serif';
+const MONO = '"JetBrains Mono Variable", ui-monospace, Menlo, monospace';
+
+const INK = "#111111";
+const FG = "#f2f2f2";
+const LINE = "rgba(242,242,242,0.18)";
+const ACCENT = "#d4ff3a";
 
 /** Renders a 1080×1920 story-sized PNG locally with <canvas>. No uploads. */
 export async function renderShareImage(w: Wrapped, name: string, hideProjects: boolean): Promise<Blob> {
-  await Promise.all([document.fonts.load(`800 80px ${DISPLAY}`), document.fonts.load(`500 40px ${BODY}`)]).catch(() => {});
+  await Promise.all([
+    document.fonts.load(`700 80px ${DISPLAY}`),
+    document.fonts.load(`500 40px ${BODY}`),
+    document.fonts.load(`500 28px ${MONO}`),
+  ]).catch(() => {});
   const W = 1080;
   const H = 1920;
+  const pad = 88;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const g = canvas.getContext("2d")!;
-
-  // background
-  g.fillStyle = "#0b0a12";
-  g.fillRect(0, 0, W, H);
-  const blob = (x: number, y: number, r: number, color: string) => {
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
-  };
-  blob(180, 260, 720, "rgba(139, 92, 246, 0.75)");
-  blob(980, 760, 640, "rgba(236, 72, 153, 0.55)");
-  blob(260, 1640, 760, "rgba(34, 211, 238, 0.45)");
-  blob(960, 1820, 520, "rgba(190, 242, 100, 0.35)");
-
-  const pad = 96;
   g.textBaseline = "alphabetic";
-  g.fillStyle = "rgba(255,255,255,0.92)";
-  g.font = `700 40px ${BODY}`;
-  g.fillText("T3 CODE WRAPPED", pad, 160);
+
+  g.fillStyle = INK;
+  g.fillRect(0, 0, W, H);
+
+  // header row
+  const period = w.year ? String(w.year) : "ALL TIME";
+  mono(g, 28, "rgba(242,242,242,0.7)");
+  g.fillText("T3 CODE WRAPPED", pad, 150);
   g.textAlign = "right";
-  g.fillText(w.year ? String(w.year) : "ALL TIME", W - pad, 160);
+  g.fillText(period, W - pad, 150);
   g.textAlign = "left";
+  rule(g, pad, 186, W - pad);
 
-  g.fillStyle = "#fff";
-  g.font = `800 112px ${DISPLAY}`;
-  wrapText(g, name || "My year in T3 Code", pad, 360, W - pad * 2, 118, 2);
+  // year, name, type
+  g.fillStyle = ACCENT;
+  g.font = `700 300px ${DISPLAY}`;
+  g.letterSpacing = "-16px";
+  g.fillText(w.year ? String(w.year) : "All", pad - 12, 480);
+  g.letterSpacing = "-3px";
+  g.fillStyle = FG;
+  g.font = `700 96px ${DISPLAY}`;
+  fitText(g, name || "Year in T3 Code", pad, 620, W - pad * 2);
+  g.letterSpacing = "0px";
+  g.fillStyle = "rgba(242,242,242,0.75)";
+  g.font = `500 44px ${BODY}`;
+  g.fillText(w.persona.title, pad, 690);
 
-  g.font = `600 52px ${BODY}`;
-  g.fillStyle = "#e9d5ff";
-  g.fillText(`${personaEmoji(w.persona.id)}  ${w.persona.title}`, pad, 560);
-
-  const t = w.totals;
-  const stats: [string, string][] = [
-    ["Prompts", fmt(t.prompts)],
-    ["Agent hours", fmt(hours(t.agentMs))],
-    ["Top model", w.models[0] ? prettyModel(w.models[0].name) : "-"],
-    ["Lines added", compact(t.linesAdded)],
-    ["Tool calls", compact(t.toolCalls)],
-    ["Peak parallel", `${Math.max(1, w.peakParallel.count)} agents`],
-  ];
-  const colW = (W - pad * 2 - 40) / 2;
+  // stats grid with hairlines
+  const stats = summaryStats(w, hideProjects);
+  const top = 780;
+  const rowH = 190;
+  const colW = (W - pad * 2) / 2;
+  rule(g, pad, top, W - pad);
   stats.forEach(([label, value], i) => {
-    const x = pad + (i % 2) * (colW + 40);
-    const y = 700 + Math.floor(i / 2) * 230;
-    roundRect(g, x, y, colW, 200, 36);
-    g.fillStyle = "rgba(255,255,255,0.09)";
-    g.fill();
-    g.fillStyle = "rgba(255,255,255,0.7)";
-    g.font = `600 34px ${BODY}`;
-    g.fillText(label.toUpperCase(), x + 36, y + 66);
-    g.fillStyle = "#fff";
-    let size = 68;
-    do g.font = `800 ${size}px ${DISPLAY}`;
-    while (g.measureText(value).width > colW - 72 && (size -= 4) > 36);
-    fitText(g, value, x + 36, y + 152, colW - 72);
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = pad + col * colW + (col ? 32 : 0);
+    const y = top + row * rowH;
+    mono(g, 24, "rgba(242,242,242,0.6)");
+    g.fillText(label.toUpperCase(), x, y + 58);
+    g.fillStyle = FG;
+    g.letterSpacing = "-2px";
+    let size = 76;
+    do g.font = `700 ${size}px ${DISPLAY}`;
+    while (g.measureText(value).width > colW - 48 && (size -= 4) > 40);
+    fitText(g, value, x, y + 148, colW - 48);
+    g.letterSpacing = "0px";
+    rule(g, pad, y + rowH, W - pad);
   });
+  g.fillStyle = LINE;
+  g.fillRect(pad + colW, top, 2, rowH * 3);
 
-  const listY = 1440;
-  g.fillStyle = "rgba(255,255,255,0.7)";
-  g.font = `600 34px ${BODY}`;
-  g.fillText("TOP PROJECTS", pad, listY);
+  // top projects
+  const listTop = top + rowH * 3 + 110;
+  mono(g, 24, "rgba(242,242,242,0.6)");
+  g.fillText("TOP PROJECTS", pad, listTop);
   w.topProjects.slice(0, 3).forEach((p, i) => {
-    const y = listY + 84 + i * 84;
-    g.fillStyle = "#bef264";
-    g.font = `800 56px ${DISPLAY}`;
-    g.fillText(String(i + 1), pad, y);
-    g.fillStyle = "#fff";
+    const y = listTop + 90 + i * 92;
+    mono(g, 30, "rgba(242,242,242,0.55)");
+    g.fillText(String(i + 1).padStart(2, "0"), pad, y);
+    g.fillStyle = FG;
     g.font = `600 52px ${BODY}`;
-    fitText(g, hideProjects ? `Secret project #${i + 1}` : p.name, pad + 70, y, W - pad * 2 - 70);
+    fitText(g, hideProjects ? maskName("", i) : p.name, pad + 90, y, W - pad * 2 - 90);
+    rule(g, pad, y + 32, W - pad);
   });
 
-  g.fillStyle = "rgba(255,255,255,0.55)";
-  g.font = `500 30px ${BODY}`;
-  g.fillText("rexmhall09.github.io/t3code-wrapped", pad, H - 90);
+  mono(g, 24, "rgba(242,242,242,0.5)");
+  g.fillText("rexmhall09.github.io/t3code-wrapped", pad, H - 96);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not render image"))), "image/png"));
 }
 
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
+function mono(g: CanvasRenderingContext2D, size: number, color: string) {
+  g.font = `500 ${size}px ${MONO}`;
+  g.fillStyle = color;
+  g.letterSpacing = "2px";
+}
+
+function rule(g: CanvasRenderingContext2D, x1: number, y: number, x2: number) {
+  g.letterSpacing = "0px";
+  g.fillStyle = LINE;
+  g.fillRect(x1, y, x2 - x1, 2);
 }
 
 function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number) {
   let s = text;
   while (s.length > 1 && g.measureText(s).width > maxW) s = s.slice(0, -2) + "…";
   g.fillText(s, x, y);
-}
-
-function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number, maxLines: number) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (let i = 0; i < words.length; i++) {
-    if (lines.length === maxLines - 1) {
-      // Last allowed line: take everything that's left and ellipsize.
-      line = [line, ...words.slice(i)].filter(Boolean).join(" ");
-      break;
-    }
-    const test = line ? `${line} ${words[i]}` : words[i];
-    if (g.measureText(test).width > maxW && line) {
-      lines.push(line);
-      line = words[i];
-    } else line = test;
-  }
-  if (line) lines.push(line);
-  lines.slice(0, maxLines).forEach((l, i) => fitText(g, l, x, y + i * lh, maxW));
 }
 
 export async function shareOrDownload(blob: Blob, year: number | null) {

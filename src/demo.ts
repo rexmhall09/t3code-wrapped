@@ -89,7 +89,7 @@ export const demoWrapped: Wrapped = {
   firstPrompt: { text: "set up a new vite project with typescript and make the landing page feel fast", at: `${new Date().getFullYear()}-02-03T17:12:00.000Z` },
   persona: {
     id: "multitasker",
-    title: "The Multithreader",
-    blurb: "Why run one agent when you can run a dozen? Your sidebar is a mission control center.",
+    title: "The Multitasker",
+    blurb: "You kept several agents running in parallel and switched between threads constantly.",
   },
 };

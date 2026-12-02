@@ -262,7 +262,7 @@ function extractV2(db: Db, t: Set<string>, year: number | null, progress: Progre
   const projects = projectNames(db, t);
   const years = yearsFrom(db, "SELECT DISTINCT CAST(substr(created_at,1,4) AS INTEGER) AS y FROM orchestration_v2_projection_messages WHERE role='user'");
 
-  progress("Reading your threads", 0.05);
+  progress("Reading threads", 0.05);
   const threads = new Map<string, ThreadInfo>();
   const threadCreated: string[] = [];
   let pullRequests = 0;
@@ -286,7 +286,7 @@ function extractV2(db: Db, t: Set<string>, year: number | null, progress: Progre
     }
   }
 
-  progress("Reading your prompts", 0.12);
+  progress("Reading prompts", 0.12);
   const prompts: Prompt[] = [];
   for (const r of db.all(
     `SELECT thread_id, created_at,
@@ -302,7 +302,7 @@ function extractV2(db: Db, t: Set<string>, year: number | null, progress: Progre
     prompts.push({ at: str(r.created_at), text: str(r.text), threadId: str(r.thread_id), mobile: str(r.src) === "mobile" });
   }
 
-  progress("Counting what your agents said", 0.2);
+  progress("Reading agent replies", 0.2);
   const agentWords = count(
     db,
     `SELECT SUM(LENGTH(t) - LENGTH(REPLACE(t,' ','')) + 1) FROM (
@@ -311,7 +311,7 @@ function extractV2(db: Db, t: Set<string>, year: number | null, progress: Progre
     [from, to],
   );
 
-  progress("Replaying your runs", 0.28);
+  progress("Reading runs", 0.28);
   const runs: Run[] = [];
   for (const r of db.all(
     `SELECT thread_id, provider, status, requested_at, completed_at,
@@ -342,7 +342,7 @@ function extractV2(db: Db, t: Set<string>, year: number | null, progress: Progre
     biggestContext = v > 0 ? v : null;
   }
 
-  progress("Sifting through tool calls (the big one)", 0.35);
+  progress("Reading tool calls", 0.35);
   const items: Item[] = [];
   // Only touch payloads for the item types we need, so SQLite can skip the
   // overflow pages of huge reasoning / assistant blobs entirely.
@@ -376,7 +376,7 @@ function extractLegacy(db: Db, t: Set<string>, year: number | null, progress: Pr
   const projects = projectNames(db, t);
   const years = yearsFrom(db, "SELECT DISTINCT CAST(substr(created_at,1,4) AS INTEGER) AS y FROM projection_thread_messages WHERE role='user'");
 
-  progress("Reading your threads", 0.1);
+  progress("Reading threads", 0.1);
   const tc = columns(db, "projection_threads");
   const modelCol = tc.has("model_selection_json")
     ? "json_extract(model_selection_json,'$.model')"
@@ -393,7 +393,7 @@ function extractLegacy(db: Db, t: Set<string>, year: number | null, progress: Pr
     if (created >= from && created < to) threadCreated.push(created);
   }
 
-  progress("Reading your prompts", 0.25);
+  progress("Reading prompts", 0.25);
   const prompts: Prompt[] = db
     .all(
       `SELECT thread_id, created_at, text FROM projection_thread_messages
@@ -411,7 +411,7 @@ function extractLegacy(db: Db, t: Set<string>, year: number | null, progress: Pr
     [from, to],
   );
 
-  progress("Replaying your turns", 0.45);
+  progress("Reading turns", 0.45);
   const runs: Run[] = [];
   if (t.has("projection_turns")) {
     const c = columns(db, "projection_turns");
@@ -433,7 +433,7 @@ function extractLegacy(db: Db, t: Set<string>, year: number | null, progress: Pr
     for (const p of prompts) runs.push({ threadId: p.threadId, model: threadModel.get(p.threadId) ?? "", provider: "", status: "completed", start: null, end: null });
   }
 
-  progress("Sifting through tool calls", 0.6);
+  progress("Reading tool calls", 0.6);
   const items: Item[] = [];
   if (t.has("projection_thread_activities")) {
     const c = columns(db, "projection_thread_activities");
@@ -490,7 +490,7 @@ export function computeWrapped(db: Db, year: number | null | "latest" = "latest"
   }
 
   const raw = schema === "v2" ? extractV2(db, t, resolvedYear, progress) : extractLegacy(db, t, resolvedYear, progress);
-  progress("Crunching the numbers", 0.9);
+  progress("Computing stats", 0.9);
   const w = aggregate(raw, resolvedYear);
   progress("Done", 1);
   return w;
@@ -725,39 +725,39 @@ export function persona(w: Omit<Wrapped, "persona">): Persona {
   const candidates: [number, Persona][] = [
     [
       t.subagents / prompts,
-      { id: "conductor", title: "The Conductor", blurb: "You don't write code, you run an orchestra. Subagents everywhere, all playing your tune." },
+      { id: "conductor", title: "The Conductor", blurb: "You delegate. Subagents carried a big share of your work this year." },
     ],
     [
       w.peakParallel.count >= 6 ? w.peakParallel.count / 10 : 0,
-      { id: "multitasker", title: "The Multithreader", blurb: "Why run one agent when you can run a dozen? Your sidebar is a mission control center." },
+      { id: "multitasker", title: "The Multitasker", blurb: "You kept several agents running in parallel and switched between threads constantly." },
     ],
     [
       (late / prompts) * 2.2,
-      { id: "night-owl", title: "The Night Owl", blurb: "Your best ideas show up after midnight, and so do your agents." },
+      { id: "night-owl", title: "The Night Owl", blurb: "An unusually large share of your prompts went out after midnight." },
     ],
     [
       (early / prompts) * 2.5,
-      { id: "early-bird", title: "The Early Bird", blurb: "Coffee in one hand, prompt in the other. Your agents were working before standup." },
+      { id: "early-bird", title: "The Early Bird", blurb: "You started early. A big chunk of your prompts went out before 9 AM." },
     ],
     [
       (weekend / prompts) * 1.6,
-      { id: "weekend-warrior", title: "The Weekend Warrior", blurb: "Saturdays are for shipping. Your side projects never stood a chance." },
+      { id: "weekend-warrior", title: "The Weekend Warrior", blurb: "Weekends were prime time. A lot of your work happened on Saturdays and Sundays." },
     ],
     [
       t.pullRequests / Math.max(1, t.threads) * 3,
-      { id: "shipper", title: "The Shipper", blurb: "Threads in, pull requests out. You treat T3 Code like a PR factory." },
+      { id: "shipper", title: "The Shipper", blurb: "A high share of your threads ended in a pull request." },
     ],
     [
       (t.promptWords / prompts) / 120,
-      { id: "novelist", title: "The Novelist", blurb: "Your prompts come with chapters. Agents never have to guess what you meant." },
+      { id: "novelist", title: "The Novelist", blurb: "Long, detailed prompts. Your agents rarely had to guess what you meant." },
     ],
     [
       t.interrupts / Math.max(1, t.runs) * 4,
-      { id: "director", title: "The Director", blurb: "\"Cut!\" You're not afraid to stop a run and steer. Every take gets better." },
+      { id: "director", title: "The Director", blurb: "You stop runs and redirect often. Short feedback loops, lots of steering." },
     ],
     [
       0.35,
-      { id: "builder", title: "The Builder", blurb: "Steady, curious, relentless. You and your agents just kept making things." },
+      { id: "builder", title: "The Builder", blurb: "Steady, consistent work across the whole year." },
     ],
   ];
   candidates.sort((a, b) => b[0] - a[0]);

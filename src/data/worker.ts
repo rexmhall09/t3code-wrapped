@@ -36,7 +36,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   let oo: any = null;
   let vfs: ReturnType<typeof installReadonlyVfs> | null = null;
   try {
-    post({ type: "progress", label: "Warming up SQLite", fraction: 0.01 });
+    post({ type: "progress", label: "Loading SQLite", fraction: 0.01 });
     const sqlite3 = await loadSqlite();
     vfs = installReadonlyVfs(sqlite3);
     const source = withWal(fileSource(req.db), req.wal ? fileSource(req.wal) : null);

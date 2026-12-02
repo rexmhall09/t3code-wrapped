@@ -1,5 +1,6 @@
 import "@fontsource-variable/inter";
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/inter-tight";
+import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 import type { Wrapped } from "./data/stats";
 import type { WorkerRequest, WorkerResponse } from "./data/worker";
@@ -16,7 +17,7 @@ const els = {
   hero: $("#hero"),
   loading: $("#loading"),
   loadingLabel: $("#loading-label"),
-  quip: $("#loading-quip"),
+  pct: $("#loading-pct"),
   bar: $("#progress-bar"),
   progress: $(".progress"),
   error: $("#signin-error"),
@@ -150,15 +151,6 @@ window.addEventListener("drop", (e) => e.preventDefault());
 // ---------------------------------------------------------------------------
 // analysis
 
-const QUIPS = [
-  "Counting every “please”…",
-  "Measuring your 2 AM energy…",
-  "Ranking your projects (no favorites, promise)…",
-  "Asking your agents how they really feel…",
-  "Tallying lines added (and the ones you deleted)…",
-  "Reading page by page, straight from your disk…",
-];
-
 let worker: Worker | null = null;
 let current: { db: File; wal: File | null } | null = null;
 
@@ -174,20 +166,17 @@ function run(db: File, wal: File | null, year: number | null | "latest") {
   current = { db, wal };
   setView("loading");
   window.scrollTo({ top: 0 });
-  let quip = 0;
-  els.quip.textContent = QUIPS[0];
-  const quipTimer = window.setInterval(() => (els.quip.textContent = QUIPS[++quip % QUIPS.length]), 3200);
   const setProgress = (label: string, f: number) => {
     els.loadingLabel.textContent = label;
     els.bar.style.setProperty("--p", String(f));
+    els.pct.textContent = `${Math.round(f * 100)}%`;
     els.progress.setAttribute("aria-valuenow", String(Math.round(f * 100)));
   };
-  setProgress("Unwrapping…", 0);
+  setProgress("Starting", 0);
 
   worker?.terminate();
   worker = new Worker(new URL("./data/worker.ts", import.meta.url), { type: "module", name: "wrapped" });
   const finish = () => {
-    clearInterval(quipTimer);
     worker?.terminate();
     worker = null;
   };
@@ -228,7 +217,7 @@ function onWrapped(w: Wrapped, wasLatest: boolean) {
     for (const y of options) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "btn btn-ghost btn-lg";
+      b.className = "btn btn-secondary";
       b.textContent = y == null ? "All time" : String(y);
       b.addEventListener("click", () => (y === w.year ? play(w) : current && run(current.db, current.wal, y)));
       els.yearButtons.append(b);
@@ -266,7 +255,7 @@ function play(w: Wrapped) {
       story.refresh();
     },
   };
-  const story = new Story(buildSlides(w), ctx, () => {
+  const story = new Story(buildSlides(w), ctx, w.year ? String(w.year) : "All time", () => {
     document.body.classList.remove("story-open");
     els.hero.scrollIntoView();
   });
