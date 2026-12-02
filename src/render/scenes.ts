@@ -623,74 +623,180 @@ export function summaryStats(w: Wrapped, hideProjects: boolean): [string, string
   ];
 }
 
+const TILE_THEMES: ThemeName[] = ["violet", "orange", "pink", "cyan", "blue", "red"];
+
+/** The finale: a collectible-card style poster with coloured stat tiles. */
 function summaryScene(w: Wrapped, opts: SceneOptions): Scene["custom"] {
+  const stats = summaryStats(w, opts.hideProjects);
+  const months = w.months;
+  const maxMonth = Math.max(1, ...months);
+  const yearText = w.year ? String(w.year) : "All time";
   return (f) => {
     const { g, W, H, m, theme } = f;
+    // confetti behind the card
+    drawBackground(f, { k: "confetti", seed: 42 });
     const top = m.chrome * 1.7;
-    const bottom = f.live ? Math.max(m.chrome * 2.4, 120) : m.chrome * 1.5;
+    const bottom = f.live ? Math.max(m.chrome * 2.6, 130) : m.chrome * 1.5;
     const avail = H - top - bottom;
-    const cw = Math.min(W - m.pad * 2, m.landscape ? avail * 1.9 : avail * 0.75);
-    const ch = Math.min(avail, m.landscape ? cw / 1.9 : cw * 1.35);
+    const ratio = m.landscape ? 1.85 : m.square ? 1.05 : 0.6;
+    const cw = Math.min(W - m.pad * 2, avail * ratio);
+    const ch = Math.min(avail, cw / ratio);
     const cx = (W - cw) / 2;
     const cy = top + (avail - ch) / 2;
-    const p = easeBack(prog(f, 0.05, 0.6));
+    const s = Math.min(cw, ch * ratio) / 100;
+    const ip = s * 5;
+
+    // card flies in with a tilt that settles
+    const p = prog(f, 0.05, 0.8);
+    const pe = easeBack(p);
     g.save();
     g.translate(cx + cw / 2, cy + ch / 2);
-    g.scale(0.9 + 0.1 * clamp(p, 0, 1.1), 0.9 + 0.1 * clamp(p, 0, 1.1));
+    g.rotate((1 - easeOut(p)) * -0.12);
+    const sc = 0.7 + 0.3 * clamp(pe, 0, 1.15);
+    g.scale(sc, sc);
     g.translate(-cw / 2, -ch / 2);
-    g.globalAlpha = clamp(p);
-    roundRect(g, 0, 0, cw, ch, Math.min(cw, ch) * 0.03);
-    g.fillStyle = "#181818";
-    g.fill();
-    g.strokeStyle = theme.fga(0.18);
-    g.lineWidth = Math.max(1, cw * 0.002);
-    g.stroke();
-    const ip = cw * 0.06;
-    const s = Math.min(cw, ch * (m.landscape ? 1.9 : 0.75)) / 100;
-    font(g, MONO, 500, s * 2.6, s * 0.2);
-    g.fillStyle = theme.fga(0.7);
-    g.fillText("T3 CODE WRAPPED", ip, ip + s * 2.6);
-    g.textAlign = "right";
-    g.fillText(f.label.toUpperCase(), cw - ip, ip + s * 2.6);
-    g.textAlign = "left";
-    const leftW = m.landscape ? cw * 0.42 : cw - ip * 2;
-    let yy = ip + s * (m.landscape ? 21 : 18);
-    font(g, DISPLAY, 800, s * (m.landscape ? 16 : 13), -s * 0.6);
+    g.globalAlpha = clamp(p * 3);
+    // offset "shadow" card in accent colour, like a stacked sticker
+    roundRect(g, s * 1.6, s * 1.6, cw, ch, s * 3);
     g.fillStyle = theme.accent;
-    g.fillText(w.year ? String(w.year) : "All time", ip - s * 0.4, yy);
-    yy += s * 11;
-    font(g, DISPLAY, 700, s * 8, -s * 0.3);
-    g.fillStyle = theme.fg;
-    g.fillText(ellipsize(g, opts.name || "My year", leftW), ip, yy);
-    yy += s * 6;
-    font(g, BODY, 500, s * 3.6);
-    g.fillStyle = theme.fga(0.8);
-    g.fillText(ellipsize(g, w.persona.title, leftW), ip, yy);
-    // grid
-    const stats = summaryStats(w, opts.hideProjects);
-    const gx = m.landscape ? cw * 0.48 : ip;
-    const gy = m.landscape ? ip + s * 6 : yy + s * 6;
-    const gw = m.landscape ? cw - gx - ip : cw - ip * 2;
-    const gh = (m.landscape ? ch - ip * 2 - s * 6 : ch - gy - ip) * 0.98;
-    const rowH = gh / 3;
-    stats.forEach(([label, value], i) => {
-      const sp = easeOut(prog(f, 0.4 + i * 0.08, 0.5));
-      const col = i % 2;
-      const x = gx + col * (gw / 2) + (col ? s * 3 : 0);
-      const y = gy + Math.floor(i / 2) * rowH;
-      g.globalAlpha = clamp(p) * sp;
-      g.fillStyle = theme.fga(0.2);
-      g.fillRect(gx + col * (gw / 2), y, gw / 2, Math.max(1, s * 0.15));
-      if (col) g.fillRect(gx + gw / 2, y, Math.max(1, s * 0.15), rowH);
-      font(g, MONO, 500, Math.min(s * 2.2, rowH * 0.16), s * 0.15);
-      g.fillStyle = theme.fga(0.7);
-      g.fillText(label.toUpperCase(), x, y + rowH * 0.34);
-      let size = Math.min(s * 6, rowH * 0.36);
-      font(g, DISPLAY, 700, size, -size * 0.03);
-      while (g.measureText(value).width > gw / 2 - s * 4 && size > s * 3) font(g, DISPLAY, 700, (size *= 0.92), -size * 0.03);
-      g.fillStyle = theme.fg;
-      g.fillText(ellipsize(g, value, gw / 2 - s * 4), x, y + rowH * 0.34 + size * 1.15);
+    g.fill();
+    roundRect(g, 0, 0, cw, ch, s * 3);
+    g.fillStyle = "#1a1a1a";
+    g.fill();
+    g.save();
+    roundRect(g, 0, 0, cw, ch, s * 3);
+    g.clip();
+
+    // header
+    font(g, MONO, 600, s * 2.2, s * 0.25);
+    g.fillStyle = theme.fga(0.6);
+    g.fillText("T3 CODE WRAPPED", ip, ip + s * 2);
+    g.textAlign = "right";
+    g.fillText(opts.name ? opts.name.toUpperCase().slice(0, 24) : "", cw - ip, ip + s * 2);
+    g.textAlign = "left";
+
+    const leftW = m.landscape ? cw * 0.4 : cw - ip * 2;
+    // giant year, letters drop in
+    let yearSize = s * (m.landscape ? 14 : m.square ? 17 : 22);
+    font(g, DISPLAY, 850, yearSize, -yearSize * 0.045);
+    while (g.measureText(yearText).width > leftW && yearSize > s * 6) font(g, DISPLAY, 850, (yearSize *= 0.92), -yearSize * 0.045);
+    let x = ip - s * 0.4;
+    const yearY = ip + s * 4 + yearSize * 0.8;
+    [...yearText].forEach((ch2, i) => {
+      const lp = easeBack(prog(f, 0.35 + i * 0.07, 0.5));
+      g.save();
+      g.globalAlpha = clamp(lp);
+      g.fillStyle = theme.accent;
+      g.fillText(ch2, x, yearY - (1 - clamp(lp, 0, 1.2)) * yearSize * 0.5);
+      g.restore();
+      x += g.measureText(ch2).width;
     });
+
+    // persona pill
+    let yy = yearY + s * 4;
+    const pp = easeBack(prog(f, 0.7, 0.5));
+    font(g, DISPLAY, 750, s * (m.landscape ? 3.8 : 5), -s * 0.1);
+    const title = ellipsize(g, w.persona.title, leftW - s * 6);
+    const tw = g.measureText(title).width;
+    const pillH = s * (m.landscape ? 6.5 : 8.5);
+    g.save();
+    g.globalAlpha = clamp(pp);
+    g.translate(ip + (tw + s * 5) / 2, yy + pillH / 2);
+    g.rotate(-0.035);
+    g.scale(clamp(pp, 0, 1.2), clamp(pp, 0, 1.2));
+    roundRect(g, -(tw + s * 5) / 2, -pillH / 2, tw + s * 5, pillH, pillH / 2);
+    g.fillStyle = theme.accent;
+    g.fill();
+    g.fillStyle = "#101010";
+    g.textBaseline = "middle";
+    g.fillText(title, -(tw + s * 5) / 2 + s * 2.5, s * 0.3);
+    g.textBaseline = "alphabetic";
+    g.restore();
+    yy += pillH + s * 4;
+    if (w.traits.length) {
+      font(g, BODY, 500, s * 2.7);
+      g.fillStyle = theme.fga(0.7);
+      g.globalAlpha = clamp(prog(f, 0.9, 0.4));
+      g.fillText(ellipsize(g, "+ " + w.traits.slice(0, m.landscape ? 2 : 3).map((t) => t.title.replace(/^The /, "")).join(" · "), leftW), ip, yy);
+      g.globalAlpha = 1;
+      yy += s * 4;
+    }
+
+    // tiles
+    const gap = s * 1.6;
+    const gx = m.landscape ? cw * 0.45 : ip;
+    const gy = m.landscape ? ip + s * 5 : yy + s * 1;
+    const gw = m.landscape ? cw - gx - ip : cw - ip * 2;
+    const sparkH = s * (m.landscape ? 9 : 10);
+    const gh = m.landscape ? ch - gy - ip : ch - gy - ip - sparkH - s * 3;
+    const cols = 2;
+    const rows = 3;
+    const tw2 = (gw - gap * (cols - 1)) / cols;
+    const th = (gh - gap * (rows - 1)) / rows;
+    stats.forEach(([label, value], i) => {
+      const tp = prog(f, 0.9 + i * 0.1, 0.55);
+      const te = easeBack(tp);
+      if (tp <= 0) return;
+      const T = THEMES[TILE_THEMES[i % TILE_THEMES.length]];
+      const tx = gx + (i % cols) * (tw2 + gap);
+      const ty = gy + Math.floor(i / cols) * (th + gap);
+      g.save();
+      g.translate(tx + tw2 / 2, ty + th / 2);
+      g.rotate((1 - clamp(te, 0, 1)) * (i % 2 ? 0.2 : -0.2));
+      g.scale(clamp(te, 0, 1.2), clamp(te, 0, 1.2));
+      g.translate(-tw2 / 2, -th / 2);
+      roundRect(g, 0, 0, tw2, th, s * 1.8);
+      g.fillStyle = T.bg;
+      g.fill();
+      const tpad = Math.min(s * 2.4, th * 0.14);
+      font(g, MONO, 600, Math.min(s * 1.9, th * 0.13), s * 0.15);
+      g.fillStyle = T.fga(0.75);
+      g.fillText(label.toUpperCase(), tpad, tpad + Math.min(s * 1.9, th * 0.13));
+      let size = Math.min(s * 7.5, th * 0.42);
+      font(g, DISPLAY, 800, size, -size * 0.035);
+      while (g.measureText(value).width > tw2 - tpad * 2 && size > s * 2.6) font(g, DISPLAY, 800, (size *= 0.92), -size * 0.035);
+      g.fillStyle = T.fg;
+      g.fillText(ellipsize(g, value, tw2 - tpad * 2), tpad, th - tpad);
+      g.restore();
+    });
+
+    // month sparkline
+    const sx = ip;
+    const sw = m.landscape ? leftW : cw - ip * 2;
+    const sy = m.landscape ? ch - ip - sparkH : ch - ip - sparkH;
+    if (months.some((v) => v > 0)) {
+      font(g, MONO, 600, s * 1.8, s * 0.15);
+      g.fillStyle = theme.fga(0.5);
+      g.fillText("YOUR YEAR BY MONTH", sx, sy);
+      const bw = sw / 12;
+      const top2 = sy + s * 2;
+      const hh = sparkH - s * 4.6;
+      months.forEach((v, i) => {
+        const bp = easeOut(prog(f, 1.4 + i * 0.04, 0.5));
+        const bh = Math.max(s * 0.4, (v / maxMonth) * hh) * bp;
+        g.fillStyle = v === maxMonth ? theme.accent : theme.fga(0.35);
+        g.fillRect(sx + i * bw + bw * 0.15, top2 + hh - bh, bw * 0.7, bh);
+        font(g, MONO, 500, s * 1.4);
+        g.fillStyle = theme.fga(0.45);
+        g.textAlign = "center";
+        g.fillText(MONTHS[i][0], sx + i * bw + bw / 2, top2 + hh + s * 2.2);
+        g.textAlign = "left";
+      });
+    }
+
+    // one shine sweep across the card
+    const sp = prog(f, 1.9, 0.9);
+    if (sp > 0 && sp < 1) {
+      const bandX = -cw * 0.3 + sp * cw * 1.6;
+      const grad = g.createLinearGradient(bandX - cw * 0.12, 0, bandX + cw * 0.12, 0);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(0.5, "rgba(255,255,255,0.14)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, cw, ch);
+    }
+    g.restore();
+    // footer url on the card edge
     g.restore();
   };
 }
@@ -1086,7 +1192,7 @@ export function buildScenes(w: Wrapped, opts: SceneOptions): Scene[] {
     alt: summaryStats(w, opts.hideProjects)
       .map(([k, v]) => `${k}: ${v}`)
       .join(". "),
-    bg: { k: "confetti", seed: 42 },
+    bg: { k: "marquee", text: w.year ? String(w.year) : "WRAPPED" },
     custom: summaryScene(w, opts),
   });
 
