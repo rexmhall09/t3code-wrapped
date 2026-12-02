@@ -12,10 +12,12 @@ T3 Code Wrapped handles some of the most personal data a developer has: every pr
 | Modifying the user's data | The custom SQLite VFS (`src/data/vfs.ts`) is read-only: writes, truncates and deletes are refused, the file is opened `immutable`, and WAL/journal side files are never created. Browsers can't write to a picked file anyway. |
 | Memory exhaustion on huge DBs | Pages are read lazily from disk through a bounded LRU cache (~96 MB). The full file is never loaded. |
 | Persistence | No cookies, localStorage, IndexedDB or service worker. Closing the tab discards everything. |
-| Supply chain | Few dependencies (sqlite-wasm, two fonts, plus Vite/TypeScript at build time), exact version pins, a lockfile, `npm ci --ignore-scripts` in CI, GitHub Actions pinned by commit SHA, least-privilege workflow permissions and Dependabot. |
+| Supply chain | Few dependencies (sqlite-wasm, mediabunny for MP4 muxing, self-hosted fonts, plus Vite/TypeScript at build time), exact version pins, a lockfile, `npm ci --ignore-scripts` in CI, GitHub Actions pinned by commit SHA, least-privilege workflow permissions and Dependabot. |
 | Referrer leakage | `<meta name="referrer" content="no-referrer">`, and outbound links use `rel="noopener noreferrer"`. |
 
 GitHub Pages can't set HTTP response headers, so the CSP is delivered as a `<meta>` tag. That means `frame-ancestors` can't be enforced, but the page holds no data until the user picks a file in it, so clickjacking has nothing to steal.
+
+`worker-src` allows `blob:` because mediabunny spins up a tiny same-origin blob worker for timers during video export. Blob URLs can only be created by script that is already running on the page, and `script-src` stays `'self'`, so this doesn't widen what code can load. Exported files are generated in memory and handed to the browser as a download; nothing is uploaded.
 
 ## Reporting a vulnerability
 

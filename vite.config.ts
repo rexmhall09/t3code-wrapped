@@ -13,7 +13,9 @@ import { defineConfig, type Plugin } from "vite";
 const CSP = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
-  "worker-src 'self'",
+  // blob: lets the video encoder (mediabunny) spin up its tiny timer worker,
+  // which keeps exports running when the tab is in the background.
+  "worker-src 'self' blob:",
   "connect-src 'self'",
   "img-src 'self' data: blob:",
   "style-src 'self'",

@@ -5,9 +5,8 @@ import "./style.css";
 import type { Wrapped } from "./data/stats";
 import type { WorkerRequest, WorkerResponse } from "./data/worker";
 import { demoWrapped } from "./demo";
-import { buildSlides, type SlideContext } from "./ui/slides";
-import { Story } from "./ui/story";
-import { renderShareImage, shareOrDownload } from "./ui/share";
+import { Player } from "./ui/player";
+import { BODY, DISPLAY, MONO } from "./render/engine";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -219,48 +218,39 @@ function onWrapped(w: Wrapped, wasLatest: boolean) {
       b.type = "button";
       b.className = "btn btn-secondary";
       b.textContent = y == null ? "All time" : String(y);
-      b.addEventListener("click", () => (y === w.year ? play(w) : current && run(current.db, current.wal, y)));
+      b.addEventListener("click", () => (y === w.year ? void play(w) : current && run(current.db, current.wal, y)));
       els.yearButtons.append(b);
     }
     return;
   }
-  play(w);
+  void play(w);
 }
 
 // ---------------------------------------------------------------------------
 // story
 
-function play(w: Wrapped) {
+/** Canvas text only renders in a web font once that font has loaded. */
+async function loadFonts() {
+  await Promise.all(
+    [`700 40px ${DISPLAY}`, `800 40px ${DISPLAY}`, `600 40px ${DISPLAY}`, `500 20px ${BODY}`, `600 20px ${BODY}`, `500 14px ${MONO}`].map((f) => document.fonts.load(f)),
+  ).catch(() => {});
+}
+
+async function play(w: Wrapped) {
   if (w.totals.prompts === 0 && w.totals.runs === 0) {
     setView("home");
     showError("We opened your T3 Code data, but couldn't find any activity for that period yet. Go build something!");
     return;
   }
   setView("home");
+  await loadFonts();
   document.body.classList.add("story-open");
-  const ctx: SlideContext = {
-    name: els.name.value.trim().slice(0, 40),
-    hideProjects: false,
-    onShare: async () => {
-      try {
-        const blob = await renderShareImage(w, ctx.name, ctx.hideProjects);
-        await shareOrDownload(blob, w.year);
-      } catch (e) {
-        alert(`Couldn't create the image: ${(e as Error).message}`);
-      }
-    },
-    onRestart: () => story.go(0),
-    onToggleHide: (hide) => {
-      ctx.hideProjects = hide;
-      story.refresh();
-    },
-  };
-  const story = new Story(buildSlides(w), ctx, w.year ? String(w.year) : "All time", () => {
+  const player = new Player(w, { name: els.name.value.trim().slice(0, 40), hideProjects: false }, () => {
     document.body.classList.remove("story-open");
     els.hero.scrollIntoView();
   });
-  document.body.append(story.el);
-  story.start();
+  document.body.append(player.el);
+  player.start();
 }
 
-$("#cta-demo").addEventListener("click", () => play(demoWrapped));
+$("#cta-demo").addEventListener("click", () => void play(demoWrapped));

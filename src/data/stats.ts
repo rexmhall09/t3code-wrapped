@@ -66,8 +66,37 @@ export interface Wrapped {
   peakParallel: { count: number; at: string | null };
   biggestContext: number | null;
   politeness: { please: number; thanks: number; sorry: number };
+  habits: Habits;
+  languageCount: number;
   firstPrompt: { text: string; at: string } | null;
   persona: Persona;
+  /** Secondary personality traits, strongest first. */
+  traits: Persona[];
+}
+
+export interface Habits {
+  /** Prompts containing "fix it/this/that". */
+  fixIt: number;
+  /** Prompts that mention "fix" at all. */
+  fixMentions: number;
+  avgPromptWords: number;
+  medianPromptWords: number;
+  longestPromptWords: number;
+  /** Prompts of 3 words or fewer ("continue", "yes", "do it"). */
+  tinyPrompts: number;
+  questions: number;
+  exclamations: number;
+  /** Prompts written mostly in capital letters. */
+  shouting: number;
+  /** "perfect", "awesome", "love it", "lgtm"... */
+  praise: number;
+  /** "still broken", "doesn't work", "wtf"... */
+  frustration: number;
+  /** Prompts that are just "continue"/"keep going"/"go on". */
+  continues: number;
+  ultrathink: number;
+  /** Most common first word of a prompt. */
+  topOpener: Ranked | null;
 }
 
 export interface Persona {
@@ -510,6 +539,24 @@ function aggregate(raw: Raw, year: number | null): Wrapped {
   let promptWords = 0;
   let mobilePrompts = 0;
   const politeness = { please: 0, thanks: 0, sorry: 0 };
+  const habits: Habits = {
+    fixIt: 0,
+    fixMentions: 0,
+    avgPromptWords: 0,
+    medianPromptWords: 0,
+    longestPromptWords: 0,
+    tinyPrompts: 0,
+    questions: 0,
+    exclamations: 0,
+    shouting: 0,
+    praise: 0,
+    frustration: 0,
+    continues: 0,
+    ultrathink: 0,
+    topOpener: null,
+  };
+  const wordCounts: number[] = [];
+  const openers = new Map<string, number>();
 
   for (const p of prompts) {
     const d = new Date(p.at);
@@ -526,7 +573,24 @@ function aggregate(raw: Raw, year: number | null): Wrapped {
     // Ignore pasted markup/code blocks when looking for your favourite words.
     const text = p.text.slice(0, 4000).toLowerCase().replace(/```[\s\S]*?(```|$)/g, " ").replace(/<[^>]*>/g, " ").replace(/https?:\/\/\S+/g, " ");
     const tokens = text.match(/[a-z][a-z'’-]{1,}/g) ?? [];
-    promptWords += p.text.trim() ? p.text.trim().split(/\s+/).length : 0;
+    const raw = p.text.trim();
+    const nWords = raw ? raw.split(/\s+/).length : 0;
+    promptWords += nWords;
+    wordCounts.push(nWords);
+    if (nWords > habits.longestPromptWords) habits.longestPromptWords = nWords;
+    if (nWords > 0 && nWords <= 3) habits.tinyPrompts++;
+    if (/\bfix (it|this|that|them|these)\b/.test(text)) habits.fixIt++;
+    if (/\bfix(es|ed|ing)?\b/.test(text)) habits.fixMentions++;
+    if (/\?\s*$|\?\s/.test(raw.slice(0, 2000))) habits.questions++;
+    if (/!/.test(raw.slice(0, 2000))) habits.exclamations++;
+    const letters = raw.slice(0, 2000).replace(/[^A-Za-z]/g, "");
+    if (letters.length >= 8 && letters.replace(/[^A-Z]/g, "").length / letters.length > 0.7) habits.shouting++;
+    if (/\b(perfect|awesome|amazing|love it|lgtm|looks (good|great)|nice work|great job|nailed it|beautiful)\b/.test(text)) habits.praise++;
+    if (/\b(still (broken|not|doesn'?t|isn'?t|failing)|doesn'?t work|not working|wtf|why (is|does) (it|this) still|ugh|again\?)/.test(text)) habits.frustration++;
+    if (/^(continue|keep going|go on|go ahead|proceed|carry on|do it|yes|yep|ok|okay)[.! ]*$/.test(text.trim())) habits.continues++;
+    if (/^\s*ultrathink/.test(text)) habits.ultrathink++;
+    const opener = /^[a-z][a-z']+/.exec(text.trim())?.[0];
+    if (opener && opener.length > 1) bump(openers, opener);
     if (/\b(please|pls|plz)\b/.test(text)) politeness.please++;
     if (/\b(thanks|thank you|thx|ty)\b/.test(text)) politeness.thanks++;
     if (/\b(sorry|my bad|apologies)\b/.test(text)) politeness.sorry++;
@@ -536,6 +600,13 @@ function aggregate(raw: Raw, year: number | null): Wrapped {
       bump(words, w);
     }
   }
+
+  if (wordCounts.length) {
+    const sorted = [...wordCounts].sort((a, b) => a - b);
+    habits.avgPromptWords = promptWords / wordCounts.length;
+    habits.medianPromptWords = sorted[Math.floor(sorted.length / 2)];
+  }
+  habits.topOpener = rank(openers, 1)[0] ?? null;
 
   let busiestDay: Wrapped["busiestDay"] = null;
   for (const [date, n] of perDay) if (!busiestDay || n > busiestDay.prompts) busiestDay = { date, prompts: n };
@@ -682,7 +753,7 @@ function aggregate(raw: Raw, year: number | null): Wrapped {
     projects: projectScores.size,
   };
 
-  const w: Omit<Wrapped, "persona"> = {
+  const w: Omit<Wrapped, "persona" | "traits"> = {
     year,
     schema: raw.schema,
     availableYears: raw.years,
@@ -707,59 +778,65 @@ function aggregate(raw: Raw, year: number | null): Wrapped {
     peakParallel,
     biggestContext: raw.biggestContext,
     politeness,
+    habits,
+    languageCount: languages.size,
     firstPrompt,
   };
-  return { ...w, persona: persona(w) };
+  const ranked = personas(w);
+  return { ...w, persona: ranked[0], traits: ranked.slice(1, 4) };
 }
 
 // ---------------------------------------------------------------------------
 // persona
 
-export function persona(w: Omit<Wrapped, "persona">): Persona {
+type Base = Omit<Wrapped, "persona" | "traits">;
+
+/** All personality types that apply, strongest first. The first is the headline. */
+export function personas(w: Base): Persona[] {
   const t = w.totals;
+  const h = w.habits;
   const prompts = Math.max(1, t.prompts);
   const late = w.hours.slice(0, 5).reduce((a, b) => a + b, 0) + w.hours[23];
   const early = w.hours.slice(5, 9).reduce((a, b) => a + b, 0);
   const weekend = w.weekdays[0] + w.weekdays[6];
+  const modelTotal = w.models.reduce((a, b) => a + b.count, 0);
+  const topModelShare = modelTotal ? w.models[0].count / modelTotal : 0;
 
+  const P = (id: string, title: string, blurb: string): Persona => ({ id, title, blurb });
   const candidates: [number, Persona][] = [
-    [
-      t.subagents / prompts,
-      { id: "conductor", title: "The Conductor", blurb: "You delegate. Subagents carried a big share of your work this year." },
-    ],
-    [
-      w.peakParallel.count >= 6 ? w.peakParallel.count / 10 : 0,
-      { id: "multitasker", title: "The Multitasker", blurb: "You kept several agents running in parallel and switched between threads constantly." },
-    ],
-    [
-      (late / prompts) * 2.2,
-      { id: "night-owl", title: "The Night Owl", blurb: "An unusually large share of your prompts went out after midnight." },
-    ],
-    [
-      (early / prompts) * 2.5,
-      { id: "early-bird", title: "The Early Bird", blurb: "You started early. A big chunk of your prompts went out before 9 AM." },
-    ],
-    [
-      (weekend / prompts) * 1.6,
-      { id: "weekend-warrior", title: "The Weekend Warrior", blurb: "Weekends were prime time. A lot of your work happened on Saturdays and Sundays." },
-    ],
-    [
-      t.pullRequests / Math.max(1, t.threads) * 3,
-      { id: "shipper", title: "The Shipper", blurb: "A high share of your threads ended in a pull request." },
-    ],
-    [
-      (t.promptWords / prompts) / 120,
-      { id: "novelist", title: "The Novelist", blurb: "Long, detailed prompts. Your agents rarely had to guess what you meant." },
-    ],
-    [
-      t.interrupts / Math.max(1, t.runs) * 4,
-      { id: "director", title: "The Director", blurb: "You stop runs and redirect often. Short feedback loops, lots of steering." },
-    ],
-    [
-      0.35,
-      { id: "builder", title: "The Builder", blurb: "Steady, consistent work across the whole year." },
-    ],
+    [t.subagents / prompts, P("conductor", "The Conductor", "You delegate. Subagents carried a big share of your work.")],
+    [w.peakParallel.count >= 5 ? w.peakParallel.count / 10 : 0, P("multitasker", "The Multitasker", "Several agents at once, always switching between threads.")],
+    [(late / prompts) * 2.2, P("night-owl", "The Night Owl", "A big share of your prompts went out after midnight.")],
+    [(early / prompts) * 2.5, P("early-bird", "The Early Bird", "You got going early. Lots of prompts before 9 AM.")],
+    [(weekend / prompts) * 1.6, P("weekend-warrior", "The Weekend Warrior", "Saturdays and Sundays were prime time.")],
+    [(t.pullRequests / Math.max(1, t.threads)) * 3, P("shipper", "The Shipper", "A lot of your threads ended in a pull request.")],
+    [h.avgPromptWords / 90, P("prompt-engineer", "The Prompt Engineer", "Long, detailed prompts. Your agents rarely had to guess.")],
+    [h.avgPromptWords > 0 && h.medianPromptWords <= 8 ? (h.tinyPrompts / prompts) * 2.5 : 0, P("speedrunner", "The Speedrunner", "Short, sharp prompts. Why use ten words when three will do?")],
+    [(t.interrupts / Math.max(1, t.runs)) * 4, P("director", "The Director", "You stop runs and redirect often. Lots of steering.")],
+    [(h.fixMentions / prompts) * 3.5, P("vibe-coder", "The Vibe Coder", "“Fix it.” “Still broken.” “Fix it.” You vibe, the agents code.")],
+    [(h.questions / prompts) * 1.8, P("curious", "The Curious One", "You ask your agents a lot of questions.")],
+    [(h.praise / prompts) * 6, P("hype", "The Hype Person", "Generous with the compliments. Your agents feel appreciated.")],
+    [(w.politeness.please / prompts) * 3, P("diplomat", "The Diplomat", "Please and thank you, every time. Very civilised.")],
+    [(h.shouting / prompts) * 12, P("caps", "The Caps Lock Enjoyer", "SOMETIMES YOU JUST HAVE TO SAY IT LOUDER.")],
+    [(h.frustration / prompts) * 6, P("survivor", "The Survivor", "Some bugs fought back. You won anyway.")],
+    [(h.continues / prompts) * 5, P("green-light", "The Green Light", "“Continue.” “Yes.” “Do it.” You trust your agents.")],
+    [w.languageCount >= 5 ? w.languageCount / 9 : 0, P("polyglot", "The Polyglot", "Your agents wrote code in a lot of languages.")],
+    [w.models.length >= 5 ? w.models.length / 7 : 0, P("model-hopper", "The Model Hopper", "Always trying the newest model.")],
+    [topModelShare > 0.75 && modelTotal > 20 ? topModelShare * 0.8 : 0, P("loyalist", "The Loyalist", "You found your model and stuck with it.")],
+    [w.longestStreak.days / 25, P("marathoner", "The Marathoner", "Day after day after day. That streak is serious.")],
+    [(t.mobilePrompts / prompts) * 6, P("on-the-go", "The On-the-Go Coder", "Bus, couch, queue at the shop. You prompt from your phone.")],
+    [t.usageLimitHits / Math.max(1, t.activeDays), P("limit-tester", "The Limit Tester", "You found the usage limits. Repeatedly.")],
+    [(h.ultrathink / prompts) * 10, P("deep-thinker", "The Deep Thinker", "When in doubt: ultrathink.")],
+    [t.threads >= 10 && prompts / t.threads <= 2.5 ? (2.5 / Math.max(1, prompts / t.threads)) * 0.45 : 0, P("one-shotter", "The One-Shotter", "One prompt, one thread, done. Your agents get it first time.")],
+    [t.threads >= 5 ? prompts / t.threads / 40 : 0, P("deep-diver", "The Deep Diver", "Long threads. You stay in one conversation until it's done.")],
+    [t.projects >= 8 ? t.projects / 25 : 0, P("explorer", "The Explorer", "So many projects. Something new every week.")],
+    [t.linesAdded > 2000 ? (t.linesRemoved / t.linesAdded) * 0.9 : 0, P("refactorer", "The Refactorer", "You deleted almost as much as you wrote. Clean code energy.")],
+    [t.toolCalls > 500 ? (t.commands / t.toolCalls) * 0.8 : 0, P("terminal", "The Terminal Dweller", "Your agents live in the shell. git, grep, repeat.")],
+    [0.3, P("builder", "The Builder", "Steady, consistent work across the whole year.")],
   ];
-  candidates.sort((a, b) => b[0] - a[0]);
-  return candidates[0][1];
+  return candidates
+    .filter(([score]) => Number.isFinite(score))
+    .sort((a, b) => b[0] - a[0])
+    .filter(([score], i) => i === 0 || score >= 0.3)
+    .map(([, p]) => p);
 }

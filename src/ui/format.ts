@@ -72,7 +72,8 @@ export function wordsComparison(words: number): string {
       return x >= 1.95 ? `That's ${x.toFixed(1)}× ${title}.` : `That's longer than ${title}.`;
     }
   }
-  return `That's ${Math.max(1, Math.round(words / 250))} pages of text.`;
+  const pages = Math.max(1, Math.round(words / 250));
+  return pages === 1 ? "That's about a page of text." : `That's ${pages} pages of text.`;
 }
 
 export function pct(part: number, total: number): string {

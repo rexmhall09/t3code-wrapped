@@ -23,11 +23,13 @@ Everything happens in your browser. See [SECURITY.md](SECURITY.md) for the full 
 
 - SQLite runs as WebAssembly in a Web Worker, and a custom **read-only VFS** reads pages straight from the file on disk, so multi-GB databases work without loading them into memory.
 - No backend, no analytics, no cookies, no storage. A strict CSP blocks every third-party origin.
-- The share image is drawn locally on a `<canvas>`, and there's a toggle to hide project names.
+- The story, image export and MP4 video export are all drawn locally on a `<canvas>` and encoded in the browser with WebCodecs ([mediabunny](https://github.com/Vanilagy/mediabunny)). The music is synthesised with Web Audio, so there are no audio files. A toggle hides project names.
 
 ## What's in your Wrapped
 
-Prompts & words · agent hours & longest run · top projects · top models & Claude/Codex split · golden hour & hour-of-day chart · biggest day, best month & longest streak · tool calls & favorite shell commands · lines added/removed & languages · peak parallel agents & subagents · politeness stats · most-used words · your first prompt of the year · a T3 Code personality.
+A 23-slide animated story that scales to any screen, with a little procedural soundtrack. Export the whole thing as an MP4 or pick slides as PNGs, in Story (9:16), Square (1:1) or Landscape (16:9).
+
+Prompts & words · agent hours & longest run · top projects · top models & Claude/Codex split · golden hour & hour-of-day chart · biggest day, best month & longest streak · tool calls & favorite shell commands · lines added/removed & languages · peak parallel agents & subagents · "please" and "thank you" counts · how many times you said "fix it" · average prompt length · little habits (questions, ALL CAPS, ultrathink…) · languages your agents liked · PRs · usage-limit bumps · most-used words · your first prompt of the year · a T3 Code personality (one of 24) plus side traits.
 
 ## Development
 
@@ -49,7 +51,10 @@ Pushing to `main` runs the tests and deploys to GitHub Pages via `.github/workfl
 src/data/vfs.ts      read-only SQLite VFS, LRU chunk cache, WAL overlay
 src/data/stats.ts    schema detection + all the stats (v2 and legacy schemas)
 src/data/worker.ts   Web Worker: FileReaderSync → VFS → stats
-src/ui/              story player, slides, share-image renderer, XSS-safe DOM helper
+src/render/          canvas engine + scenes (one renderer for player, PNG and MP4)
+src/audio.ts         procedural Web Audio soundtrack (live + offline render)
+src/export/          PNG/ZIP and MP4 export
+src/ui/              landing page, story player, export dialog, XSS-safe DOM helper
 ```
 
 ## License
