@@ -272,7 +272,7 @@ export class Player {
       "",
       "Get yours:",
     ].filter((l, i, a) => l || a[i - 1]);
-    const url = `https://x.com/intent/post?text=${encodeURIComponent(lines.join("\n"))}&url=${encodeURIComponent("https://rexmhall09.github.io/t3code-wrapped/")}`;
+    const url = `https://x.com/intent/post?text=${encodeURIComponent(lines.join("\n"))}&url=${encodeURIComponent("https://wrapped.rexmhall.com/")}`;
     window.open(url, "_blank", "noopener,noreferrer");
   }
 

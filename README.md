@@ -2,7 +2,7 @@
 
 **Your year in [T3 Code](https://github.com/pingdotgg/t3code), Wrapped.** Top projects, favorite models, your 2 AM prompting habit, peak parallel agents, lines shipped, and a shareable card.
 
-👉 **https://rexmhall09.github.io/t3code-wrapped/**
+👉 **https://wrapped.rexmhall.com/**
 
 > Unofficial fan project. Not affiliated with or endorsed by the T3 Code team.
 

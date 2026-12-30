@@ -67,7 +67,7 @@ export interface SceneOptions {
 }
 
 export const maskName = (i: number) => `Project ${String.fromCharCode(65 + i)}`;
-const SITE = "rexmhall09.github.io/t3code-wrapped";
+const SITE = "wrapped.rexmhall.com";
 
 // ---------------------------------------------------------------------------
 // rendering

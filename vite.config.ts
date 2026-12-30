@@ -33,7 +33,7 @@ const cspPlugin = (): Plugin => ({
 });
 
 export default defineConfig({
-  base: "/t3code-wrapped/",
+  base: "/",
   plugins: [cspPlugin()],
   optimizeDeps: { exclude: ["@sqlite.org/sqlite-wasm"] },
   worker: { format: "es" },
